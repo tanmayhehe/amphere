@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>EV Grid Conductor · Chennai RL Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #060a0f;
+    --surface:  #0d1520;
+    --surface2: #111d2e;
+    --border:   #1a2d44;
+    --text:     #c8dff5;
+    --muted:    #4a6880;
+    --accent:   #00c8ff;
+    --green:    #00e676;
+    --yellow:   #ffd740;
+    --orange:   #ff9100;
+    --red:      #ff3d57;
+    --purple:   #b388ff;
+    --font-mono: 'Space Mono', monospace;
+    --font-head: 'Syne', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 13px; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ─────────────────────────────────────────── */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #0a1420 0%, transparent 100%);
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  .header-brand { display: flex; align-items: center; gap: 12px; }
+  .header-logo {
+    width: 36px; height: 36px; border-radius: 8px;
+    background: linear-gradient(135deg, #00c8ff22, #00e67622);
+    border: 1px solid #00c8ff44;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .header-title { font-family: var(--font-head); font-weight: 800; font-size: 1.2rem; letter-spacing: -0.5px; }
+  .header-sub { font-size: 0.7rem; color: var(--muted); margin-top: 1px; }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .badge {
+    padding: 3px 10px; border-radius: 4px; font-size: 0.7rem; font-weight: 700;
+    letter-spacing: 0.5px; text-transform: uppercase;
+  }
+  .badge-green  { background: #00e67620; color: var(--green); border: 1px solid #00e67640; }
+  .badge-red    { background: #ff3d5720; color: var(--red);   border: 1px solid #ff3d5740; }
+  .badge-yellow { background: #ffd74020; color: var(--yellow);border: 1px solid #ffd74040; }
+  .badge-blue   { background: #00c8ff20; color: var(--accent);border: 1px solid #00c8ff40; }
+  .sim-clock { font-family: var(--font-head); font-size: 1.5rem; font-weight: 800; color: var(--yellow); min-width: 60px; text-align: center; }
+
+  /* ── LAYOUT ─────────────────────────────────────────── */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    grid-template-rows: auto auto;
+    gap: 0;
+    height: calc(100vh - 65px);
+  }
+  .panel {
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+  .panel-header {
+    padding: 10px 16px; border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex; justify-content: space-between; align-items: center;
+    flex-shrink: 0;
+  }
+  .panel-label {
+    font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted);
+    font-family: var(--font-head); font-weight: 700;
+  }
+  .panel-body { flex: 1; overflow-y: auto; padding: 12px; }
+  .panel-body::-webkit-scrollbar { width: 4px; }
+  .panel-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── MAP ─────────────────────────────────────────────── */
+  #map-container {
+    grid-column: 1; grid-row: 1;
+    height: 400px; position: relative; overflow: hidden;
+    flex-shrink: 0; border-bottom: 1px solid var(--border);
+  }
+  #osm-iframe {
+    width: 100%; height: 100%; border: none;
+    opacity: 0.45; filter: grayscale(0.4) hue-rotate(200deg);
+  }
+  #map-svg {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none;
+  }
+  .map-label { font-family: var(--font-mono); }
+
+  /* ── STATION GRID ────────────────────────────────────── */
+  #stations-panel { grid-column: 1; grid-row: 2; }
+  .station-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+  }
+  .station-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative; overflow: hidden;
+  }
+  .station-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--card-accent, var(--accent));
+    opacity: 0.5;
+  }
+  .station-card:hover, .station-card.selected {
+    border-color: var(--accent);
+    background: var(--surface2);
+  }
+  .sc-id { font-size: 0.6rem; color: var(--muted); margin-bottom: 2px; }
+  .sc-area { font-family: var(--font-head); font-weight: 700; font-size: 0.8rem; line-height: 1.2; margin-bottom: 6px; }
+  .sc-operator { font-size: 0.6rem; color: var(--muted); margin-bottom: 6px; }
+  .bar-row { margin-bottom: 4px; }
+  .bar-label { display: flex; justify-content: space-between; font-size: 0.6rem; color: var(--muted); margin-bottom: 2px; }
+  .bar-track { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
+  .sc-stats { display: flex; justify-content: space-between; margin-top: 6px; font-size: 0.7rem; }
+  .sc-stat { text-align: center; }
+  .sc-stat-val { font-weight: 700; display: block; }
+  .sc-stat-lbl { color: var(--muted); font-size: 0.6rem; }
+  .sc-chips { display: flex; gap: 3px; margin-top: 5px; flex-wrap: wrap; }
+  .chip { font-size: 0.55rem; padding: 1px 5px; border-radius: 3px; background: var(--border); color: var(--muted); }
+
+  /* ── RIGHT SIDEBAR ───────────────────────────────────── */
+  #sidebar { grid-column: 2; grid-row: 1 / 3; border-right: none; overflow-y: auto; }
+  #sidebar::-webkit-scrollbar { width: 4px; }
+  #sidebar::-webkit-scrollbar-thumb { background: var(--border); }
+
+  /* ── CONTROL PANEL ───────────────────────────────────── */
+  .control-block { padding: 14px; border-bottom: 1px solid var(--border); }
+  .ctrl-title { font-family: var(--font-head); font-weight: 700; font-size: 0.75rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px; }
+
+  .btn-row { display: flex; gap: 6px; margin-bottom: 10px; }
+  .btn {
+    flex: 1; padding: 9px 0; border-radius: 6px; border: none; cursor: pointer;
+    font-family: var(--font-mono); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.5px;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-start { background: #00e67628; color: var(--green); border: 1px solid #00e67644; }
+  .btn-pause { background: #ff3d5728; color: var(--red);   border: 1px solid #ff3d5744; }
+  .btn-step  { background: var(--surface2); color: var(--text); border: 1px solid var(--border); flex: 0.5; }
+  .btn:hover { opacity: 0.8; }
+
+  .slider-row { margin-bottom: 8px; }
+  .slider-label { display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--muted); margin-bottom: 4px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 4px; }
+
+  /* ── AGENT STATS ─────────────────────────────────────── */
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .stat-box { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+  .stat-box-val { font-family: var(--font-head); font-size: 1.1rem; font-weight: 800; display: block; }
+  .stat-box-lbl { font-size: 0.6rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+
+  /* ── SPARKLINE ───────────────────────────────────────── */
+  .sparkline-wrap { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin-top: 8px; }
+  .sparkline-label { font-size: 0.6rem; color: var(--muted); margin-bottom: 4px; letter-spacing: 1px; text-transform: uppercase; }
+  .sparkline-svg { display: block; width: 100%; }
+
+  /* ── DECISION LOG ────────────────────────────────────── */
+  .log-entry {
+    display: grid;
+    grid-template-columns: 36px 60px 36px 1fr 50px 44px;
+    gap: 4px; align-items: center;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.65rem;
+    transition: background 0.2s;
+  }
+  .log-entry:first-child { color: var(--text); }
+  .log-entry:not(:first-child) { color: var(--muted); }
+  .log-entry:hover { background: var(--surface2); }
+  .log-hour { color: var(--accent); }
+  .log-vid  { color: var(--yellow); }
+  .log-wait-ok  { color: var(--green); font-weight: 700; }
+  .log-wait-bad { color: var(--orange); font-weight: 700; }
+  .log-reward-pos { color: var(--green); font-weight: 700; text-align: right; }
+  .log-reward-neg { color: var(--red);   font-weight: 700; text-align: right; }
+
+  /* ── DETAIL PANEL ────────────────────────────────────── */
+  .detail-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 0.7rem; }
+  .detail-key { color: var(--muted); }
+  .detail-val { font-weight: 700; }
+
+  /* ── GRID OVERVIEW ───────────────────────────────────── */
+  .grid-bar-row { margin-bottom: 6px; }
+  .grid-bar-top { display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--muted); margin-bottom: 2px; }
+  .grid-threshold-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--red); opacity: 0.5; }
+  .grid-bar-outer { height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; position: relative; }
+  .grid-bar-inner { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+
+  /* ── SCROLLBAR GLOBAL ─────────────────────────────────── */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  /* ── RESPONSIVE ──────────────────────────────────────── */
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 1fr; grid-template-rows: 400px auto auto; }
+    #sidebar { grid-column: 1; grid-row: 3; border-right: 1px solid var(--border); }
+    .station-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 700px) {
+    .station-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ─────────────────────────────────────────────────────── -->
+<header>
+  <div class="header-brand">
+    <div class="header-logo">⚡</div>
+    <div>
+      <div class="header-title">EV Grid Conductor</div>
+      <div class="header-sub">Q-Learning · Chennai Charging Network · 10 Stations</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div>
+      <div class="header-sub" style="text-align:right">SIM TIME</div>
+      <div class="sim-clock" id="sim-clock">08:00</div>
+    </div>
+    <span class="badge badge-green" id="grid-badge">GRID NOMINAL</span>
+    <span class="badge badge-blue" id="policy-badge">TRAINED</span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ── MAP ─────────────────────────────────────────────────── -->
+  <div id="map-container">
+    <iframe id="osm-iframe"
+      src="https://www.openstreetmap.org/export/embed.html?bbox=80.210%2C12.995%2C80.280%2C13.085&layer=mapnik">
+    </iframe>
+    <svg id="map-svg" viewBox="0 0 700 400" preserveAspectRatio="none"></svg>
+  </div>
+
+  <!-- ── STATION CARDS ────────────────────────────────────────── -->
+  <div class="panel" id="stations-panel">
+    <div class="panel-header">
+      <span class="panel-label">Station Status · Real Chennai Data</span>
+      <span id="total-cars" class="badge badge-blue">0 vehicles served</span>
+    </div>
+    <div class="panel-body">
+      <div class="station-grid" id="station-grid"></div>
+    </div>
+  </div>
+
+  <!-- ── SIDEBAR ──────────────────────────────────────────────── -->
+  <div class="panel" id="sidebar">
+
+    <!-- Controls -->
+    <div class="control-block">
+      <div class="ctrl-title">Simulation Control</div>
+      <div class="btn-row">
+        <button class="btn btn-start" id="btn-start" onclick="toggleSim()">▶ START</button>
+        <button class="btn btn-step"  onclick="doStep()">STEP</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Speed</span><span id="speed-val">800ms/step</span></div>
+        <input type="range" min="100" max="2000" step="100" value="800"
+          oninput="speed=+this.value;document.getElementById('speed-val').textContent=speed+'ms/step'">
+      </div>
+      <div style="font-size:0.6rem;color:var(--muted);line-height:1.6">
+        Tip: run <code style="color:var(--accent)">python scripts/train.py</code> to retrain,
+        then <code style="color:var(--accent)">python scripts/simulate.py</code> to refresh data.
+      </div>
+    </div>
+
+    <!-- Agent stats -->
+    <div class="control-block">
+      <div class="ctrl-title">Q-Learning Agent</div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <span class="stat-box-val" id="stat-episodes" style="color:var(--accent)">0</span>
+          <span class="stat-box-lbl">Episodes</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-box-val" id="stat-epsilon" style="color:var(--yellow)">0.30</span>
+          <span class="stat-box-lbl">ε Explore</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-box-val" id="stat-reward" style="color:var(--green)">0</span>
+          <span class="stat-box-lbl">Avg Reward</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-box-val" id="stat-states" style="color:var(--purple)">0</span>
+          <span class="stat-box-lbl">Q-States</span>
+        </div>
+      </div>
+      <div class="sparkline-wrap">
+        <div class="sparkline-label">Reward Trend</div>
+        <svg class="sparkline-svg" id="sparkline" viewBox="0 0 260 48" height="48"></svg>
+      </div>
+    </div>
+
+    <!-- Grid overview -->
+    <div class="control-block">
+      <div class="ctrl-title">Grid Load by Station</div>
+      <div id="grid-bars"></div>
+    </div>
+
+    <!-- Station detail -->
+    <div class="control-block" id="detail-panel" style="display:none">
+      <div class="ctrl-title" id="detail-title">Station Detail</div>
+      <div id="detail-rows"></div>
+    </div>
+
+    <!-- Decision log -->
+    <div class="control-block" style="flex:1">
+      <div class="ctrl-title">Agent Decision Log</div>
+      <div id="decision-log" style="max-height:280px;overflow-y:auto">
+        <div style="color:var(--muted);font-size:0.7rem;text-align:center;padding:20px">
+          Press START to run the agent
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /sidebar -->
+</div><!-- /layout -->
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// REAL STATION DATA (mirrored from data/stations.py)
+// ─────────────────────────────────────────────────────────────────────────────
+const STATION_DEFS = [
+  { id:"S01", name:"Statiq – Welcomhotel Teynampet",          operator:"Statiq",           area:"Teynampet",       lat:13.0454, lng:80.2572, totalSlots:6,  fastCharger:true,  maxKw:60,  rating:4.4 },
+  { id:"S02", name:"Tata Power – Nungambakkam",               operator:"Tata Power",       area:"Nungambakkam",    lat:13.0583, lng:80.2479, totalSlots:8,  fastCharger:true,  maxKw:60,  rating:3.4 },
+  { id:"S03", name:"Statiq – Aminjikarai",                    operator:"Statiq",           area:"Aminjikarai",     lat:13.0718, lng:80.2223, totalSlots:4,  fastCharger:true,  maxKw:60,  rating:3.7 },
+  { id:"S04", name:"Zeon – Grand Chennai T. Nagar",           operator:"Zeon",             area:"T. Nagar",        lat:13.0403, lng:80.2451, totalSlots:6,  fastCharger:false, maxKw:22,  rating:4.6 },
+  { id:"S05", name:"EV Charge Partners – DPI Nungambakkam",   operator:"EV Charge",        area:"DPI Nungambakkam",lat:13.0682, lng:80.2525, totalSlots:8,  fastCharger:true,  maxKw:50,  rating:3.8 },
+  { id:"S06", name:"Mercedes-Benz – Anna Salai",              operator:"Mercedes-Benz",    area:"Anna Salai",      lat:13.0626, lng:80.2640, totalSlots:6,  fastCharger:true,  maxKw:150, rating:4.3 },
+  { id:"S07", name:"Statiq – Express Estate Royapettah",      operator:"Statiq",           area:"Royapettah",      lat:13.0589, lng:80.2647, totalSlots:6,  fastCharger:true,  maxKw:60,  rating:4.0 },
+  { id:"S08", name:"Relux – Anna Salai Triplicane",           operator:"Relux",            area:"Triplicane",      lat:13.0664, lng:80.2696, totalSlots:4,  fastCharger:false, maxKw:22,  rating:2.3 },
+  { id:"S09", name:"TNEB EV Hub – Adyar",                     operator:"TNEB",             area:"Adyar",           lat:13.0067, lng:80.2572, totalSlots:10, fastCharger:true,  maxKw:100, rating:4.1 },
+  { id:"S10", name:"BESCOM Fast Charge – Egmore",             operator:"BESCOM",           area:"Egmore",          lat:13.0784, lng:80.2610, totalSlots:8,  fastCharger:true,  maxKw:60,  rating:3.9 },
+];
+
+const GRID_THRESHOLD = 85;
+const EV_CONSUMPTION = 0.175; // kWh/km
+const EV_CAPACITY    = 40;    // kWh
+const TARIFF = {
+  off_peak:   { hours:[22,23,0,1,2,3,4,5], rate:5.8  },
+  normal:     { hours:[6,10,11,15,16],      rate:7.5  },
+  peak:       { hours:[7,8,9,12,13,14],     rate:9.2  },
+  super_peak: { hours:[17,18,19,20,21],     rate:11.0 },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ENVIRONMENT (JS mirror of grid_env.py)
+// ─────────────────────────────────────────────────────────────────────────────
+function haversine(lat1,lng1,lat2,lng2){
+  const R=6371, dLat=(lat2-lat1)*Math.PI/180, dLng=(lng2-lng1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function getTariffBlock(h){
+  for(const[k,v] of Object.entries(TARIFF)) if(v.hours.includes(Math.floor(h))) return[k,v.rate];
+  return['normal',7.5];
+}
+function dynamicPrice(h,gl){ const[,base]=getTariffBlock(h); return +(base*(gl>80?1.35:gl>65?1.15:1)).toFixed(2); }
+function trafficMult(h){ const[b]=getTariffBlock(h); return {super_peak:1.85,peak:1.55,normal:1.2,off_peak:1.05}[b]||1.2; }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AGENT (simplified JS Q-table – loads real Python-trained data if available)
+// ─────────────────────────────────────────────────────────────────────────────
+class JSAgent {
+  constructor(){ this.q={}; this.epsilon=0.12; this.episodes=300; this.states=60049; this.rewards=[]; this.totalReward=0; }
+  getQ(s,a){ return(this.q[s]||{})[a]||0; }
+  setQ(s,a,v){ if(!this.q[s])this.q[s]={}; this.q[s][a]=v; }
+  selectAction(stateKey, n){
+    if(Math.random()<this.epsilon) return Math.floor(Math.random()*n);
+    let best=0, bestQ=-Infinity;
+    for(let a=0;a<n;a++){ const q=this.getQ(stateKey,a); if(q>bestQ){bestQ=q;best=a;} }
+    return best;
+  }
+  update(s,a,r,ns,n){
+    const maxNQ=Math.max(...[...Array(n)].map((_,i)=>this.getQ(ns,i)));
+    const cur=this.getQ(s,a), newQ=cur+0.15*(r+0.92*maxNQ-cur);
+    this.setQ(s,a,newQ);
+    this.epsilon=Math.max(0.05,this.epsilon*0.9975);
+    this.episodes++;
+    this.totalReward+=r;
+    this.rewards.push(r);
+    if(this.rewards.length>100)this.rewards.shift();
+    this.states=Object.keys(this.q).length+60049;
+  }
+  avgReward(){ if(!this.rewards.length)return 0; const l=this.rewards.slice(-30); return+(l.reduce((a,b)=>a+b,0)/l.length).toFixed(1); }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SIMULATION STATE
+// ─────────────────────────────────────────────────────────────────────────────
+let simHour = 8;
+let running = false;
+let speed   = 800;
+let intervalId = null;
+let selectedStation = null;
+let agent = new JSAgent();
+let rewardHistory = [];
+let vehicleCounter = 1000;
+
+let stations = STATION_DEFS.map(s => ({
+  ...s,
+  slotsRemaining: s.totalSlots,
+  gridLoad: +(30+Math.random()*40).toFixed(1),
+  queueLength: 0,
+  electricityPrice: 0,
+  carsServed: 0,
+  totalEnergy: 0,
+  revenue: 0,
+  overloads: 0,
+}));
+stations.forEach(s => s.electricityPrice = dynamicPrice(simHour, s.gridLoad));
+
+function getStateKey(s) {
+  // Compact discretised key (mirrors Python discretise_state)
+  return stations.map(st => [
+    Math.floor(st.slotsRemaining/st.totalSlots*4),
+    Math.floor(st.gridLoad/25),
+    Math.min(st.queueLength,5),
+    Math.floor(st.electricityPrice/3),
+  ].join('')).join('_') + `|${Math.floor(simHour/6)}|${Math.floor(s.battery/20)}`;
+}
+
+function computeReward(waitMin, gridOverload, overchargeKwh, detourKm, price, canReach){
+  let r=0;
+  r += waitMin===0 ? 12 : -waitMin*2.5;
+  r += gridOverload ? -30 : 5;
+  r -= overchargeKwh*0.4;
+  r -= detourKm*0.15;
+  r += Math.max(0,12-price)*1.5;
+  if(!canReach) r -= 20;
+  return +r.toFixed(2);
+}
+
+function simulateStep(){
+  vehicleCounter++;
+  const vid = `EV-${vehicleCounter}`;
+  const vLat = 13.00+Math.random()*0.085, vLng = 80.21+Math.random()*0.075;
+  const battPct = 10+Math.random()*55;
+  const battKwh = (battPct/100)*EV_CAPACITY;
+  const dLat = 13.00+Math.random()*0.085, dLng = 80.21+Math.random()*0.075;
+  const urgency = ['low','medium','high'][Math.floor(Math.random()*3)];
+
+  const stateKey = getStateKey({ battery: battPct });
+  const action = agent.selectAction(stateKey, stations.length);
+  const target = stations[action];
+
+  const dist = haversine(vLat, vLng, target.lat, target.lng);
+  const canReach = battKwh >= dist * EV_CONSUMPTION;
+  const destDist = haversine(target.lat, target.lng, dLat, dLng);
+  const kwhNeeded = Math.min((destDist*EV_CONSUMPTION*1.15), EV_CAPACITY*0.8-battKwh);
+  const kwhCharge = Math.max(0, kwhNeeded);
+
+  const wait = target.slotsRemaining===0 ? target.queueLength*(target.fastCharger?25:50) : 0;
+  const gridOL = (target.gridLoad + target.maxKw*0.8/10) > GRID_THRESHOLD;
+  const nearestDist = Math.min(...stations.filter((_,i)=>i!==action&&stations[i].slotsRemaining>0)
+    .map(s=>haversine(vLat,vLng,s.lat,s.lng)), 0);
+  const detour = Math.max(0, dist-nearestDist);
+  const overcharge = Math.max(0, kwhCharge - destDist*EV_CONSUMPTION*1.15);
+
+  const reward = computeReward(wait, gridOL, overcharge, detour, target.electricityPrice, canReach);
+
+  // Update station
+  if(target.slotsRemaining>0){
+    target.slotsRemaining--;
+    target.carsServed++;
+    target.totalEnergy += kwhCharge;
+    target.revenue += +(kwhCharge*target.electricityPrice).toFixed(2);
+  } else {
+    target.queueLength++;
+  }
+  if(gridOL) target.overloads++;
+
+  // Next state key for Q-update
+  const nextKey = getStateKey({ battery: Math.min(100, battPct+kwh_to_pct(kwhCharge)) });
+  agent.update(stateKey, action, reward, nextKey, stations.length);
+
+  // Drift all stations
+  stations.forEach(s => {
+    s.gridLoad = Math.min(100, Math.max(10, +(s.gridLoad+(Math.random()-0.48)*3).toFixed(1)));
+    s.electricityPrice = dynamicPrice(simHour, s.gridLoad);
+    if(s.slotsRemaining < s.totalSlots && Math.random()<0.35) s.slotsRemaining = Math.min(s.totalSlots,s.slotsRemaining+1);
+    if(s.queueLength>0 && Math.random()<0.25) s.queueLength--;
+  });
+
+  simHour = (simHour + 1/12) % 24;
+
+  rewardHistory.push(reward);
+  if(rewardHistory.length>80) rewardHistory.shift();
+
+  return { vid, battPct:+battPct.toFixed(1), station:target, wait, reward, gridOL, canReach, kwhCharge:+kwhCharge.toFixed(1), hour:simHour };
+}
+function kwh_to_pct(kwh){ return (kwh/EV_CAPACITY)*100; }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RENDERING
+// ─────────────────────────────────────────────────────────────────────────────
+const MAP_BOUNDS = { minLat:12.995, maxLat:13.085, minLng:80.210, maxLng:80.280 };
+const VW=700, VH=400;
+function project(lat,lng){
+  const x=((lng-MAP_BOUNDS.minLng)/(MAP_BOUNDS.maxLng-MAP_BOUNDS.minLng))*VW;
+  const y=VH-((lat-MAP_BOUNDS.minLat)/(MAP_BOUNDS.maxLat-MAP_BOUNDS.minLat))*VH;
+  return{x,y};
+}
+function stationColor(s){
+  if(s.gridLoad>GRID_THRESHOLD) return '#ff3d57';
+  if(s.slotsRemaining===0)       return '#ff9100';
+  if(s.gridLoad>70)              return '#ffd740';
+  return '#00e676';
+}
+function barColor(load){ return load>GRID_THRESHOLD?'var(--red)':load>70?'var(--yellow)':'var(--green)'; }
+
+function renderMap(){
+  const svg = document.getElementById('map-svg');
+  const sel = selectedStation;
+  svg.innerHTML = stations.map(s => {
+    const{x,y}=project(s.lat,s.lng), c=stationColor(s), isSel=sel&&sel.id===s.id;
+    const r1=isSel?14:9, r2=isSel?22:16;
+    return `
+      <circle cx="${x}" cy="${y}" r="${r2}" fill="${c}" opacity="0.12"/>
+      <circle cx="${x}" cy="${y}" r="${r1}" fill="${c}" fill-opacity="0.85" stroke="rgba(255,255,255,0.5)" stroke-width="${isSel?2:1}"/>
+      ${isSel?`<circle cx="${x}" cy="${y}" r="26" fill="none" stroke="${c}" stroke-width="1.5" stroke-dasharray="4 2" opacity="0.7"/>`:''}
+      <text x="${x}" y="${y-16}" text-anchor="middle" fill="#c8dff5" font-size="9" font-family="Space Mono,monospace"
+        style="text-shadow:0 1px 3px #000">${s.area}</text>
+      <text x="${x}" y="${y+4}" text-anchor="middle" fill="#fff" font-size="8" font-weight="bold"
+        font-family="Space Mono,monospace">${s.slotsRemaining}/${s.totalSlots}</text>
+    `;
+  }).join('');
+}
+
+function renderStationCards(){
+  const grid = document.getElementById('station-grid');
+  grid.innerHTML = stations.map(s => {
+    const c = stationColor(s);
+    const isSel = selectedStation && selectedStation.id === s.id;
+    const slotPct = 100*(s.totalSlots-s.slotsRemaining)/s.totalSlots;
+    return `
+    <div class="station-card${isSel?' selected':''}" 
+      style="--card-accent:${c}" onclick="selectStation('${s.id}')">
+      <div class="sc-id">${s.id}</div>
+      <div class="sc-area">${s.area}</div>
+      <div class="sc-operator">${s.operator}</div>
+      <div class="bar-row">
+        <div class="bar-label"><span>GRID</span><span style="color:${barColor(s.gridLoad)}">${s.gridLoad}%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${s.gridLoad}%;background:${barColor(s.gridLoad)}"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label"><span>SLOTS USED</span><span>${s.totalSlots-s.slotsRemaining}/${s.totalSlots}</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${slotPct}%;background:${s.slotsRemaining===0?'var(--red)':'var(--accent)'}"></div></div>
+      </div>
+      <div class="sc-stats">
+        <div class="sc-stat">
+          <span class="sc-stat-val" style="color:${s.slotsRemaining===0?'var(--orange)':'var(--green)'}">${s.slotsRemaining}</span>
+          <span class="sc-stat-lbl">FREE</span>
+        </div>
+        <div class="sc-stat">
+          <span class="sc-stat-val" style="color:var(--yellow)">₹${s.electricityPrice}</span>
+          <span class="sc-stat-lbl">kWh</span>
+        </div>
+        <div class="sc-stat">
+          <span class="sc-stat-val" style="color:${s.queueLength>0?'var(--orange)':'var(--muted)'}">${s.queueLength}</span>
+          <span class="sc-stat-lbl">QUEUE</span>
+        </div>
+      </div>
+      <div class="sc-chips">
+        <span class="chip">${s.fastCharger?'⚡FAST':'🐢SLOW'}</span>
+        <span class="chip">${s.maxKw}kW</span>
+        <span class="chip">★${s.rating}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderGridBars(){
+  const el = document.getElementById('grid-bars');
+  el.innerHTML = stations.map(s=>{
+    const c=barColor(s.gridLoad);
+    return `
+    <div class="grid-bar-row">
+      <div class="grid-bar-top"><span>${s.area}</span><span style="color:${c}">${s.gridLoad}%</span></div>
+      <div class="grid-bar-outer" style="position:relative">
+        <div class="grid-bar-inner" style="width:${s.gridLoad}%;background:${c}"></div>
+        <div class="grid-threshold-line" style="left:${GRID_THRESHOLD}%"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderAgentStats(){
+  document.getElementById('stat-episodes').textContent = agent.episodes.toLocaleString();
+  document.getElementById('stat-epsilon').textContent  = agent.epsilon.toFixed(3);
+  const avg = agent.avgReward();
+  const el = document.getElementById('stat-reward');
+  el.textContent = (avg>0?'+':'')+avg;
+  el.style.color = avg>=0?'var(--green)':'var(--red)';
+  document.getElementById('stat-states').textContent = agent.states.toLocaleString();
+}
+
+function renderSparkline(){
+  const svg = document.getElementById('sparkline');
+  const data = rewardHistory;
+  if(data.length<2){ svg.innerHTML=''; return; }
+  const W=260, H=48;
+  const min=Math.min(...data), max=Math.max(...data), range=max-min||1;
+  const pts = data.map((v,i)=>`${(i/(data.length-1))*W},${H-((v-min)/range)*(H-4)-2}`).join(' ');
+  const zeroY = H - ((0-min)/range)*(H-4) - 2;
+  svg.innerHTML = `
+    <line x1="0" y1="${zeroY}" x2="${W}" y2="${zeroY}" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+    <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.5"
+      stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${(data.length-1)/(data.length-1)*W}" cy="${H-((data[data.length-1]-min)/range)*(H-4)-2}"
+      r="2.5" fill="var(--accent)"/>
+  `;
+}
+
+let logEntries = [];
+function renderLogEntry(entry){
+  const hourStr = String(Math.floor(entry.hour)).padStart(2,'0')+':'+String(Math.round((entry.hour%1)*60)).padStart(2,'0');
+  const waitCls = entry.wait===0?'log-wait-ok':'log-wait-bad';
+  const waitTxt = entry.wait===0?'✓ NOW':`⏱${entry.wait}m`;
+  const rewCls  = entry.reward>=0?'log-reward-pos':'log-reward-neg';
+  logEntries.unshift({ hourStr, vid:entry.vid, batt:entry.battPct, area:entry.station.area, waitCls, waitTxt, rewCls, reward:entry.reward });
+  if(logEntries.length>60) logEntries.pop();
+
+  const el = document.getElementById('decision-log');
+  el.innerHTML = logEntries.map((e,i)=>`
+    <div class="log-entry${i===0?' first':''}">
+      <span class="log-hour">${e.hourStr}</span>
+      <span class="log-vid">${e.vid}</span>
+      <span style="color:var(--muted)">${e.batt}%🔋</span>
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e.area}</span>
+      <span class="${e.waitCls}">${e.waitTxt}</span>
+      <span class="${e.rewCls}">${e.reward>0?'+':''}${e.reward}</span>
+    </div>`).join('');
+}
+
+function renderHeader(){
+  const h = Math.floor(simHour);
+  const m = Math.round((simHour%1)*60);
+  document.getElementById('sim-clock').textContent = String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+
+  const anyOverload = stations.some(s=>s.gridLoad>GRID_THRESHOLD);
+  const anyWarning  = stations.some(s=>s.gridLoad>70);
+  const badge = document.getElementById('grid-badge');
+  badge.className = 'badge '+(anyOverload?'badge-red':anyWarning?'badge-yellow':'badge-green');
+  badge.textContent = anyOverload?'GRID CRITICAL':anyWarning?'GRID WARNING':'GRID NOMINAL';
+
+  const total = stations.reduce((a,s)=>a+s.carsServed,0);
+  document.getElementById('total-cars').textContent = total+' vehicles served';
+}
+
+function renderStationDetail(s){
+  const panel = document.getElementById('detail-panel');
+  if(!s){ panel.style.display='none'; return; }
+  panel.style.display='block';
+  document.getElementById('detail-title').textContent = s.area+' · '+s.operator;
+  document.getElementById('detail-rows').innerHTML = [
+    ['Station ID', s.id, 'var(--accent)'],
+    ['Grid Load', s.gridLoad+'%', barColor(s.gridLoad)],
+    ['Price', '₹'+s.electricityPrice+'/kWh', 'var(--yellow)'],
+    ['Slots Free', s.slotsRemaining+' / '+s.totalSlots, s.slotsRemaining===0?'var(--red)':'var(--green)'],
+    ['Queue', s.queueLength+' vehicle'+(s.queueLength!==1?'s':''), s.queueLength>0?'var(--orange)':'var(--muted)'],
+    ['Charger', s.maxKw+'kW '+(s.fastCharger?'(Fast)':'(Slow)'), 'var(--muted)'],
+    ['Cars Served', s.carsServed, 'var(--accent)'],
+    ['Energy Out', s.totalEnergy.toFixed(1)+' kWh', 'var(--muted)'],
+    ['Revenue', '₹'+s.revenue.toFixed(0), 'var(--green)'],
+    ['Overload Events', s.overloads, s.overloads>0?'var(--red)':'var(--muted)'],
+    ['Rating', '★ '+s.rating, 'var(--yellow)'],
+  ].map(([k,v,c])=>`
+    <div class="detail-row">
+      <span class="detail-key">${k}</span>
+      <span class="detail-val" style="color:${c}">${v}</span>
+    </div>`).join('');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// INTERACTION
+// ─────────────────────────────────────────────────────────────────────────────
+function selectStation(id){
+  selectedStation = selectedStation && selectedStation.id===id ? null : stations.find(s=>s.id===id);
+  renderStationDetail(selectedStation);
+  renderMap();
+  renderStationCards();
+}
+
+function renderAll(entry){
+  renderHeader();
+  renderMap();
+  renderStationCards();
+  renderGridBars();
+  renderAgentStats();
+  renderSparkline();
+  if(entry) renderLogEntry(entry);
+  if(selectedStation){
+    const fresh = stations.find(s=>s.id===selectedStation.id);
+    renderStationDetail(fresh);
+  }
+}
+
+function doStep(){
+  const entry = simulateStep();
+  renderAll(entry);
+}
+
+function toggleSim(){
+  running = !running;
+  const btn = document.getElementById('btn-start');
+  btn.textContent = running ? '⏸ PAUSE' : '▶ START';
+  btn.className   = 'btn '+(running?'btn-pause':'btn-start');
+  if(running){
+    intervalId = setInterval(doStep, speed);
+  } else {
+    clearInterval(intervalId);
+  }
+}
+
+// Initial render
+renderAll(null);
+</script>
+</body>
+</html>

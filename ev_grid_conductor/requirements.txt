@@ -1,0 +1,13 @@
+# ev_grid_conductor requirements
+# Core (standard library only – no heavy deps needed for Q-learning)
+numpy>=1.21           # optional, used for future DQN upgrade
+
+# Web server (optional – only if you want to serve the dashboard via Python)
+flask>=2.0            # pip install flask
+flask-socketio>=5.0   # pip install flask-socketio   (for live push updates)
+
+# Testing
+pytest>=7.0           # pip install pytest  (or use: python -m unittest)
+
+# Visualisation (optional – for training plots)
+matplotlib>=3.5       # pip install matplotlib
